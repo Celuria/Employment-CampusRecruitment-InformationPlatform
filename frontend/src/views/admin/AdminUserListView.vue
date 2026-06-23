@@ -134,6 +134,13 @@ async function handleDisable(row: AdminUserVO) {
   fetchList()
 }
 
+async function handleEnable(row: AdminUserVO) {
+  await ElMessageBox.confirm(`确定启用用户「${row.username}」？`, '确认启用', { type: 'info' })
+  await updateAdminUserStatusApi(row.id, 'active')
+  ElMessage.success('已启用')
+  fetchList()
+}
+
 function formatTime(s?: string) {
   if (!s) return '-'
   return new Date(s).toLocaleString('zh-CN')
@@ -184,11 +191,19 @@ onMounted(fetchList)
         <el-table-column label="最后登录" width="160">
           <template #default="{ row }">{{ formatTime(row.lastLoginAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <button type="button" class="mr-2 text-xs text-brand-600" @click="openEdit(row)">编辑</button>
             <button type="button" class="mr-2 text-xs text-ink-600" @click="openReset(row)">重置密码</button>
-            <button v-if="row.status !== 'disabled'" type="button" class="text-xs text-red-500" @click="handleDisable(row)">禁用</button>
+            <button
+              v-if="row.status === 'disabled'"
+              type="button"
+              class="mr-2 text-xs text-green-600"
+              @click="handleEnable(row)"
+            >
+              启用
+            </button>
+            <button v-else type="button" class="text-xs text-red-500" @click="handleDisable(row)">禁用</button>
           </template>
         </el-table-column>
       </el-table>

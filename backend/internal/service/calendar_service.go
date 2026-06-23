@@ -10,6 +10,7 @@ import (
 	"github.com/employment-center/campus-recruitment/internal/model"
 	"github.com/employment-center/campus-recruitment/internal/repository"
 	"github.com/employment-center/campus-recruitment/pkg/apperrors"
+	"github.com/employment-center/campus-recruitment/pkg/logger"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -74,7 +75,9 @@ func (s *calendarService) Create(ctx context.Context, userID uint64, req *reques
 	}
 
 	// 为新创建的事件生成提醒记录
-	_ = s.reminderSvc.GenerateReminders(ctx, event)
+	if err := s.reminderSvc.GenerateReminders(ctx, event); err != nil {
+		logger.Log.Sugar().Warnf("generate reminders failed: event=%d err=%v", event.ID, err)
+	}
 
 	vo := s.toVO(ctx, event)
 	return vo, nil
@@ -105,7 +108,9 @@ func (s *calendarService) Update(ctx context.Context, userID, id uint64, req *re
 	event.RemindBefore = remindBefore
 
 	// 提醒设置变更后，重新生成提醒记录
-	_ = s.reminderSvc.GenerateReminders(ctx, event)
+	if err := s.reminderSvc.GenerateReminders(ctx, event); err != nil {
+		logger.Log.Sugar().Warnf("regenerate reminders failed: event=%d err=%v", event.ID, err)
+	}
 
 	return s.toVO(ctx, event), nil
 }

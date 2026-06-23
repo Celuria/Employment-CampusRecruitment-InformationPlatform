@@ -33,6 +33,7 @@ var (
 	ErrInvalidCredentials = New(401, 40101, "账号或密码错误")
 	ErrInvalidToken       = New(401, 40102, "Token 无效")
 	ErrTokenExpired       = New(401, 40103, "Token 已过期")
+	ErrAccountDisabled    = New(403, 40302, "账号已被禁用，请联系管理员")
 	ErrUsernameExists     = New(400, 40001, "用户名已存在")
 	ErrEmailExists        = New(400, 40002, "邮箱已被注册")
 	ErrWeakPassword       = New(400, 40003, "密码不符合复杂度要求")

@@ -9,6 +9,7 @@ import (
 	"github.com/employment-center/campus-recruitment/config"
 	"github.com/employment-center/campus-recruitment/internal/handler"
 	"github.com/employment-center/campus-recruitment/internal/model"
+	"github.com/employment-center/campus-recruitment/internal/repository"
 	"github.com/employment-center/campus-recruitment/internal/router"
 	"github.com/employment-center/campus-recruitment/internal/service"
 	"github.com/employment-center/campus-recruitment/pkg/database"
@@ -41,13 +42,14 @@ func main() {
 	}
 
 	jwtManager := jwt.NewManager(cfg.JWT.Secret, cfg.JWT.ExpireHours, cfg.JWT.RememberExpireHours)
+	repos := repository.NewRepositories(db)
 	services := service.NewServices(db, cfg, jwtManager)
 	h := handler.NewHandler(services)
 
 	// 启动提醒调度器：每分钟检查一次待发送提醒
 	go reminderScheduler(services.Reminder)
 
-	engine := router.Setup(cfg, h, jwtManager)
+	engine := router.Setup(cfg, h, jwtManager, repos)
 	addr := fmt.Sprintf(":%d", cfg.Server.Port)
 	logger.Log.Info(fmt.Sprintf("server starting on %s", addr))
 	if err := engine.Run(addr); err != nil {

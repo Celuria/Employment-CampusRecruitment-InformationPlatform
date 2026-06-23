@@ -3,6 +3,7 @@ import { reactive, ref } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import type { FormInstance, FormRules } from 'element-plus'
 import { ElMessage } from 'element-plus'
+import { getApiErrorData, getErrorMessage } from '@/api/request'
 import { useAuthStore } from '@/stores'
 import { APP_NAME } from '@/constants'
 import type { LoginForm } from '@/types'
@@ -12,6 +13,7 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 const formRef = ref<FormInstance>()
+const loginError = ref('')
 const form = reactive<LoginForm>({
   username: '',
   password: '',
@@ -28,6 +30,7 @@ async function handleSubmit() {
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
 
+  loginError.value = ''
   try {
     await authStore.login({ ...form })
     ElMessage.success('登录成功')
@@ -36,8 +39,9 @@ async function handleSubmit() {
       redirect = '/profile/info'
     }
     router.push(redirect)
-  } catch {
-    // 错误提示由 axios 拦截器处理
+  } catch (err) {
+    const data = getApiErrorData(err)
+    loginError.value = data?.message || getErrorMessage(err)
   }
 }
 </script>
@@ -84,6 +88,10 @@ async function handleSubmit() {
       <div class="mb-6 flex items-center justify-between">
         <el-checkbox v-model="form.remember">记住登录</el-checkbox>
       </div>
+
+      <p v-if="loginError" class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+        {{ loginError }}
+      </p>
 
       <button
         type="submit"

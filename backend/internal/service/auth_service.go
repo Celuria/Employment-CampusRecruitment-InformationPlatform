@@ -75,6 +75,9 @@ func (s *authService) Login(ctx context.Context, req *request.LoginRequest) (*dt
 	if err != nil {
 		return nil, apperrors.ErrInvalidCredentials
 	}
+	if user.Status == model.StatusDisabled {
+		return nil, apperrors.ErrAccountDisabled
+	}
 	if user.Status == model.StatusLocked {
 		if user.LockedUntil != nil && user.LockedUntil.After(time.Now()) {
 			return nil, apperrors.ErrAccountLocked

@@ -5,6 +5,9 @@ import (
 	"strings"
 
 	"github.com/employment-center/campus-recruitment/config"
+	"github.com/employment-center/campus-recruitment/internal/model"
+	"github.com/employment-center/campus-recruitment/internal/repository"
+	"github.com/employment-center/campus-recruitment/pkg/apperrors"
 	"github.com/employment-center/campus-recruitment/pkg/jwt"
 	"github.com/gin-gonic/gin"
 )
@@ -79,6 +82,29 @@ func RequireAuth() gin.HandlerFunc {
 		if _, exists := c.Get(ContextUserIDKey); !exists {
 			c.Abort()
 			c.Set("auth_error", true)
+			return
+		}
+		c.Next()
+	}
+}
+
+// RequireActiveUser 拒绝已禁用账号（含已签发 Token 的会话）
+func RequireActiveUser(userRepo repository.UserRepository) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		userID, ok := GetUserID(c)
+		if !ok {
+			c.Next()
+			return
+		}
+		user, err := userRepo.FindByID(c.Request.Context(), userID)
+		if err != nil {
+			c.Abort()
+			c.Error(apperrors.ErrUnauthorized)
+			return
+		}
+		if user.Status == model.StatusDisabled {
+			c.Abort()
+			c.Error(apperrors.ErrAccountDisabled)
 			return
 		}
 		c.Next()

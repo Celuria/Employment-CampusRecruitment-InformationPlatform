@@ -20,6 +20,10 @@ export const useAuthStore = defineStore('auth', () => {
       token.value = result.token
       storage.setToken(result.token, form.remember)
       await fetchUserInfo()
+    } catch (err) {
+      token.value = null
+      storage.removeToken()
+      throw err
     } finally {
       loading.value = false
     }

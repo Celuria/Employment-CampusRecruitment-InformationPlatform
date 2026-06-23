@@ -227,6 +227,22 @@ func TestLogin_AccountLocked(t *testing.T) {
 	assert.ErrorIs(t, err, apperrors.ErrAccountLocked)
 }
 
+func TestLogin_AccountDisabled(t *testing.T) {
+	svc, repo, _ := setupAuthTest()
+
+	hash, _ := bcrypt.GenerateFromPassword([]byte("mypass123"), bcrypt.DefaultCost)
+	repo.users["disabled"] = &model.User{
+		ID: 5, Username: "disabled", PasswordHash: string(hash),
+		Role: model.RoleStudent, Status: model.StatusDisabled,
+	}
+	repo.byID[5] = repo.users["disabled"]
+
+	_, err := svc.Login(context.Background(), &request.LoginRequest{
+		Username: "disabled", Password: "mypass123",
+	})
+	assert.ErrorIs(t, err, apperrors.ErrAccountDisabled)
+}
+
 func TestLogin_LockAfterMaxAttempts(t *testing.T) {
 	svc, repo, _ := setupAuthTest()
 

@@ -33,6 +33,19 @@ function isAuthEndpoint(url?: string): boolean {
   return url.includes('/auth/login') || url.includes('/auth/register')
 }
 
+/** 是否应跳转登录页（已在登录/注册页或当前为鉴权接口时不跳转，避免刷新吞掉提示） */
+function shouldRedirectToLogin(url?: string): boolean {
+  if (isAuthEndpoint(url)) return false
+  const path = window.location.pathname
+  if (path === '/login' || path === '/register') return false
+  return true
+}
+
+function getApiErrorData(error: unknown): ApiResponse | undefined {
+  if (!axios.isAxiosError(error)) return undefined
+  return error.response?.data as ApiResponse | undefined
+}
+
 request.interceptors.response.use(
   (response: AxiosResponse<ApiResponse>) => {
     const { code, message, data } = response.data
@@ -51,6 +64,17 @@ request.interceptors.response.use(
       storage.removeToken()
       ElMessage.warning('登录已过期，请重新登录')
       window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`
+    } else if (status === 403) {
+      const data = error.response?.data as ApiResponse | undefined
+      if (data?.code === 40302) {
+        storage.removeToken()
+        ElMessage.error(message || '账号已被禁用，请联系管理员')
+        if (shouldRedirectToLogin(url)) {
+          window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`
+        }
+      } else {
+        ElMessage.error(message)
+      }
     } else if (status === 423) {
       ElMessage.error(message || '账号已锁定，请稍后再试')
     } else {
@@ -79,5 +103,7 @@ export function del<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
 export function patch<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T> {
   return request.patch(url, data, config)
 }
+
+export { getApiErrorData, getErrorMessage }
 
 export default request

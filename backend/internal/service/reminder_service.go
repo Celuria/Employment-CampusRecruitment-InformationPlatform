@@ -88,14 +88,17 @@ func (s *reminderServiceImpl) ProcessPending(ctx context.Context) (int, error) {
 
 	processed := 0
 	for _, rm := range list {
+		if err := s.sendReminderEmail(ctx, rm); err != nil {
+			sugar := logger.Log.Sugar()
+			sugar.Errorf("reminder email failed: id=%d user=%d event=%s err=%v", rm.ID, rm.UserID, rm.EventTitle, err)
+			_ = s.repo.MarkFailed(ctx, rm.ID, err.Error())
+			continue
+		}
 		if err := s.repo.MarkSent(ctx, rm.ID, now); err != nil {
 			_ = s.repo.MarkFailed(ctx, rm.ID, err.Error())
 			continue
 		}
 		processed++
-
-		// 发送邮件提醒
-		go s.sendReminderEmail(rm)
 	}
 	return processed, nil
 }
@@ -106,22 +109,17 @@ func (s *reminderServiceImpl) CancelByCalendarEvent(ctx context.Context, calenda
 }
 
 // sendReminderEmail 向用户发送活动提醒邮件
-func (s *reminderServiceImpl) sendReminderEmail(rm model.ReminderLog) {
-	sugar := logger.Log.Sugar()
-
+func (s *reminderServiceImpl) sendReminderEmail(ctx context.Context, rm model.ReminderLog) error {
 	if s.emailSender == nil || !s.emailSender.Enabled() {
-		sugar.Warnf("reminder email: skipped (email disabled), event=%s user=%d", rm.EventTitle, rm.UserID)
-		return
+		return fmt.Errorf("邮件功能未启用")
 	}
 
-	user, err := s.userRepo.FindByID(context.Background(), rm.UserID)
+	user, err := s.userRepo.FindByID(ctx, rm.UserID)
 	if err != nil {
-		sugar.Errorf("reminder email: find user %d failed: %v", rm.UserID, err)
-		return
+		return fmt.Errorf("查询用户失败: %w", err)
 	}
 	if user.Email == "" {
-		sugar.Warnf("reminder email: user %d has no email, skipped", rm.UserID)
-		return
+		return fmt.Errorf("用户未设置邮箱")
 	}
 
 	eventLabel := "宣讲会"
@@ -129,32 +127,84 @@ func (s *reminderServiceImpl) sendReminderEmail(rm model.ReminderLog) {
 		eventLabel = "双选会"
 	}
 
-	// 反推活动实际开始时间 = 提醒时间 + 提前量
 	eventStartTime := addRemindBefore(rm.ScheduledTime, rm.RemindBefore)
+	name := user.Name
+	if name == "" {
+		name = user.Username
+	}
 
-	subject := fmt.Sprintf("【活动提醒】%s - %s", rm.EventTitle, eventLabel)
-	body := fmt.Sprintf(`您好 %s，
-
-您关注的%s「%s」即将开始。
-
-活动时间：%s
-活动地点：%s
-
-请留意活动时间，提前做好准备。
-
-此邮件由系统自动发送，请勿回复。
-`,
-		user.Name,
-		eventLabel,
-		rm.EventTitle,
-		eventStartTime.Format("2006-01-02 15:04"),
-		rm.EventLocation,
-	)
+	subject, body := buildReminderEmailContent(name, eventLabel, rm.EventTitle, eventStartTime, rm.EventLocation, rm.RemindBefore)
 
 	if err := s.emailSender.Send([]string{user.Email}, subject, body); err != nil {
-		sugar.Errorf("reminder email: send to %s failed: %v", user.Email, err)
-	} else {
-		sugar.Infof("reminder email: sent to %s, event=%s", user.Email, rm.EventTitle)
+		return fmt.Errorf("发送至 %s 失败: %w", user.Email, err)
+	}
+
+	logger.Log.Sugar().Infof("reminder email: sent to %s, event=%s", user.Email, rm.EventTitle)
+	return nil
+}
+
+const reminderPlatformName = "就业中心校招信息平台"
+
+// buildReminderEmailContent 生成正式的活动提醒邮件主题与正文
+func buildReminderEmailContent(
+	recipientName, eventLabel, eventTitle string,
+	eventStartTime time.Time,
+	eventLocation, remindBefore string,
+) (subject, body string) {
+	timeStr := eventStartTime.Format("2006年01月02日 15:04")
+	remindLabel := remindBeforeLabel(remindBefore)
+
+	subject = fmt.Sprintf("【%s】%s日程提醒｜%s", reminderPlatformName, eventLabel, eventTitle)
+
+	body = fmt.Sprintf(`%s 同学，您好：
+
+%s 谨就您已纳入个人校招日历的下列活动，向您发送正式日程提醒。本次活动即将临近，敬请留意并提前做好相关准备。
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  活 动 信 息
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  活动名称：%s
+  活动类型：校园%s
+  举办时间：%s（北京时间）
+  举办地点：%s
+  提醒说明：本邮件于活动开始前 %s 自动发送
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+温馨提示：
+  1. 请再次核对活动时间、地点及出行安排，以免耽误参会；
+  2. 参加线下宣讲会或双选会，建议携带个人简历、成绩单等材料；
+  3. 如需调整提醒时间或取消关注，请登录平台，在「个人中心 → 偏好设置」或「我的日历」中进行管理。
+
+祝您求职顺利，前程似锦！
+
+此致
+敬礼
+
+%s
+（本邮件由系统自动发送，请勿直接回复；如有疑问，请联系所在学院就业指导教师或学校就业中心。）
+`,
+		recipientName,
+		reminderPlatformName,
+		eventTitle,
+		eventLabel,
+		timeStr,
+		eventLocation,
+		remindLabel,
+		reminderPlatformName,
+	)
+	return subject, body
+}
+
+func remindBeforeLabel(remindBefore string) string {
+	switch remindBefore {
+	case "1h":
+		return "1 小时"
+	case "1d":
+		return "1 天"
+	case "3d":
+		return "3 天"
+	default:
+		return "1 天"
 	}
 }
 

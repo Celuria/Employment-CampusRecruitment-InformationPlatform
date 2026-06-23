@@ -4,12 +4,13 @@ import (
 	"github.com/employment-center/campus-recruitment/config"
 	"github.com/employment-center/campus-recruitment/internal/handler"
 	"github.com/employment-center/campus-recruitment/internal/middleware"
+	"github.com/employment-center/campus-recruitment/internal/repository"
 	"github.com/employment-center/campus-recruitment/pkg/jwt"
 	"github.com/gin-gonic/gin"
 )
 
 // Setup 注册所有路由
-func Setup(cfg *config.Config, h *handler.Handler, jwtManager *jwt.Manager) *gin.Engine {
+func Setup(cfg *config.Config, h *handler.Handler, jwtManager *jwt.Manager, repos *repository.Repositories) *gin.Engine {
 	gin.SetMode(cfg.Server.Mode)
 	r := gin.New()
 
@@ -25,10 +26,10 @@ func Setup(cfg *config.Config, h *handler.Handler, jwtManager *jwt.Manager) *gin
 	registerPublicRoutes(v1, h)
 	registerOptionalAuthRoutes(v1, h, jwtManager)
 
-	auth := v1.Group("", middleware.Auth(jwtManager), middleware.RequireAuth())
+	auth := v1.Group("", middleware.Auth(jwtManager), middleware.RequireAuth(), middleware.RequireActiveUser(repos.User))
 	registerStudentRoutes(auth, h)
 
-	admin := v1.Group("/admin", middleware.Auth(jwtManager), middleware.RequireAuth(), middleware.RequireAdmin())
+	admin := v1.Group("/admin", middleware.Auth(jwtManager), middleware.RequireAuth(), middleware.RequireActiveUser(repos.User), middleware.RequireAdmin())
 	registerAdminRoutes(admin, h)
 
 	return r

@@ -46,8 +46,8 @@ auth:
 email:
   # ====== 以下为【发件】配置，只需一个发件账号即可向任意邮箱发送提醒 ======
   enabled: true                 # 是否启用邮件提醒
-  smtp_host: smtp.qq.com       # SMTP 服务器地址（QQ: smtp.qq.com | 163: smtp.163.com）
-  smtp_port: 587               # SMTP 端口（587=STARTTLS, 465=SSL）
-  username: 3474124177@qq.com  # 发件邮箱地址（完整地址）
-  password: "msgtefcqzzzbcicf"         # 【授权码】非登录密码！QQ/163邮箱需在设置中生成
-  from_name: 就业中心           # 收件人看到的发件人名称
+  smtp_host: smtphz.qiye.163.com       # SMTP 服务器（网易企业邮: smtphz.qiye.163.com）
+  smtp_port: 465                        # 465=SSL | 587=STARTTLS | 25 常被运营商封禁
+  username: 354023@whut.edu.cn  # 发件邮箱地址（完整地址）
+  password: "pH5QpKnck%6pNYw$"         # 【授权码】非登录密码！QQ/163邮箱需在设置中生成
+  from_name: 武汉理工大学就业指导中心

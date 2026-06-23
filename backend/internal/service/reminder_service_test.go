@@ -79,3 +79,19 @@ func TestAddRemindBefore(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildReminderEmailContent(t *testing.T) {
+	start := time.Date(2026, 6, 24, 20, 14, 0, 0, time.Local)
+	subject, body := buildReminderEmailContent(
+		"项漫漫", "宣讲会", "字节跳动2026校园招聘技术专场",
+		start, "南湖校区 · 图书馆报告厅A301", "1h",
+	)
+
+	assert.Contains(t, subject, "就业中心校招信息平台")
+	assert.Contains(t, subject, "宣讲会日程提醒")
+	assert.Contains(t, body, "项漫漫 同学，您好")
+	assert.Contains(t, body, "2026年06月24日 20:14")
+	assert.Contains(t, body, "南湖校区 · 图书馆报告厅A301")
+	assert.Contains(t, body, "活动开始前 1 小时")
+	assert.Contains(t, body, "此致")
+}
